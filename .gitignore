@@ -1,0 +1,12 @@
+.DS_Store
+public/uploads/*
+!public/uploads/.htaccess
+!public/uploads/.gitkeep
+data/*
+!data/.htaccess
+
+.env
+.env.*
+*.log
+__pycache__/
+*.zip

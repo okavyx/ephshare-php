@@ -1,0 +1,1295 @@
+/*
+================================================================================
+ephShare Stylesheet - Main
+Version: 1.1 (Final Refinements)
+Author: Poindexter
+================================================================================
+
+TABLE OF CONTENTS
+-----------------
+1.  Global Styles & CSS Variables
+2.  Header & Main Navigation
+3.  Main Layout (Dashboard Grid)
+4.  General Components (Cards, Forms, Buttons)
+5.  File & Folder List
+6.  Sorting Headers & Breadcrumbs
+7.  View Toggles & Flash Messages
+8.  Specific View Styles (Image Viewer, etc.)
+9.  Responsive Layout (Mobile-First)
+
+================================================================================
+*/
+
+
+/*
+================================================================================
+1. Global Styles & CSS Variables
+--------------------------------------------------------------------------------
+These are the foundational styles for the entire application. We use CSS
+variables (custom properties) to define our color palette and spacing,
+making it easy to change the look and feel from one central place.
+================================================================================
+*/
+/* ---------------------------------------------------------------------------
+   THE COLOUR TOKENS BELOW SET THE WHOLE LOOK.
+
+   Two rules keep this honest:
+
+   1. **Chrome is themed; meaning is not.** These tokens cover the furniture --
+      header, buttons, page and card surfaces, borders, body text. The colours
+      that carry a MESSAGE are deliberately left as literals at their point of
+      use: the flash success/error greens and
+      reds, the special-folder yellow, the front-page blue, the editor's
+      find-and-replace highlight. A red that means "this failed" must not turn
+      another colour because the theme changed, or it stops being information.
+
+   2. **Do not reintroduce raw hex for furniture.** The stylesheet used to carry
+      ~60 scattered literals, which is why theming it at all needed a refactor.
+      Adding one back quietly un-themes a corner of the app.
+   --------------------------------------------------------------------------- */
+:root {
+  /* Brand / interactive. Header fill, buttons, active states. */
+  --primary-color: #1a202c;      /* Dark blue-gray for headers, buttons */
+  --secondary-color: #2d3748;    /* Slightly lighter for hover states */
+  --accent-color: #4a5568;       /* Mid-gray for secondary elements */
+  --on-primary: #ffffff;         /* Text/icons sitting ON a --primary-color fill */
+
+  /* Surfaces, lightest content outward to the page behind it. */
+  --card-bg: #ffffff;           /* White for cards and content blocks */
+  --surface-1: #f9fafb;         /* Sidebar card (odd), toolbars, disabled keys */
+  --surface-2: #f1f3f5;         /* Sidebar card (even), sort headers, hovers */
+  --surface-3: #e9ecef;         /* Breadcrumb bar */
+  --background-color: #cdd3d7;  /* Very light gray for the page background */
+
+  /* File list rows. */
+  --row-folder: #e8f5e9;
+  --row-file: #f5f5f5;
+
+  /* Borders. Three weights, and they are not interchangeable. */
+  --border-color: #e0e0e0;      /* Default: cards, drawers, pager keys */
+  --border-rule: #dee2e6;       /* Rules and field outlines */
+  --border-input: #ccc;         /* Form fields, and hover-emphasis borders */
+
+  /* Text. */
+  --text-color: #2d3748;        /* Dark gray for body text */
+  --text-strong: #495057;       /* Sort links, breadcrumb links */
+  --text-muted: #6c757d;        /* File metadata, breadcrumb separators */
+  --text-faint: #c0c4cc;        /* Disabled letters in the A-Z bar */
+
+  /* Controls. */
+  --switch-off: #c3c9d0;        /* View-toggle track, off state */
+
+  /* The pinned header's height. THREE rules depend on this agreeing with what
+     the header actually measures: the header itself is out of the document
+     flow, so this is what puts the space back under it, and what keeps anchor
+     jumps clear of it. Measured at 68px at both 1400px and 390px wide (16px
+     padding top and bottom, plus a 36px brand line box). If you change the
+     header's padding or the brand's font-size, re-measure and change it here
+     -- getting it wrong hides the first row of content underneath the bar. */
+  --header-height: 68px;
+
+  /* Sizing & Spacing */
+  --border-radius: 8px;
+  --spacing-1: 8px;
+  --spacing-2: 16px;
+  --spacing-3: 24px;
+
+  /* Effects */
+  --shadow: 0 2px 8px rgba(0,0,0,0.1);
+
+  /* Typography */
+  --font-stack: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+}
+
+* {
+  /* A universal rule to make sizing elements more predictable. */
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-stack);
+  background-color: var(--background-color);
+  color: var(--text-color);
+  line-height: 1.6; /* Improves readability */
+}
+
+
+/*
+================================================================================
+2. Header & Main Navigation
+--------------------------------------------------------------------------------
+Styles for the dark bar at the top of every page.
+================================================================================
+*/
+header {
+  background-color: var(--primary-color);
+  padding: var(--spacing-2);
+  box-shadow: var(--shadow);
+
+  /* Pinned so the space you are in stays on screen. The badge and the theme
+     only tell you anything while they are visible, and in a long file list the
+     header was the first thing to scroll away -- which left you deepest in a
+     directory exactly when the mode indicator had gone.
+
+     FIXED, not sticky. A sticky header still belongs to the document, so it
+     travels with it during elastic overscroll -- rubber-band the page on a
+     trackpad and the bar drifts down with everything else. Fixed takes it out
+     of the flow entirely and pins it to the viewport, so it does not move.
+     That is the whole reason for the padding rule below; do not "simplify"
+     this back to sticky to get rid of it.
+
+     The fill must stay fully opaque. Content passing underneath a translucent
+     bar shows through and makes the badge unreadable at precisely the wrong
+     moment. --primary-color is solid in both spaces; do not give it an alpha.
+
+     left/right rather than width:100% -- a fixed element shrinks to its
+     content otherwise, and pinning both edges avoids any interaction with the
+     scrollbar's width. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;   /* highest else in this sheet is 2, in the editor overlay */
+}
+
+/* Put back the space the fixed header no longer occupies.
+
+   Deliberately keyed off a class the templates add rather than applied to
+   every body: src/views/view_file.php renders NO header at all, and would
+   otherwise open with 68px of dead space above its card. The class is set in
+   exactly the two templates that emit a <header> -- templates/header.php and
+   views/view_image.php -- so the offset cannot outlive the thing it offsets.
+
+   `body:has(> header)` would express this without touching PHP, and was
+   rejected: if the selector is ever unsupported the rule silently vanishes and
+   the first row of content sits underneath the bar. A class fails visibly, in
+   the markup, where it can be found. */
+body.has-fixed-header {
+  padding-top: var(--header-height);
+}
+
+/* Anchor jumps must clear the header too.
+   The A-Z bar links to #alpha-<L> on a row, and browsers scroll an anchor to
+   the very top of the viewport -- which is behind the header, so the row you
+   jumped to would be the one row you could not see. scroll-padding-top on the
+   scroll container fixes every anchor at once, including the letter links and
+   any future in-page target, rather than needing scroll-margin per element. */
+html {
+  scroll-padding-top: calc(var(--header-height) + 16px);
+}
+
+.main-nav {
+  display: flex; /* Aligns brand and logout link on the same line */
+  justify-content: space-between; /* Pushes them to opposite ends */
+  align-items: center; /* Vertically centers them */
+  max-width: 1200px; /* Constrains width on large screens */
+  margin: 0 auto; /* Centers the nav content */
+}
+
+.main-nav a {
+  color: var(--on-primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.main-nav a:hover {
+  text-decoration: underline;
+}
+
+.main-nav .brand {
+  font-size: 1.4rem;
+  font-weight: bold;
+}
+
+/* --- Space badge ("PUBLIC" / "PRIVATE" beside the brand) ---
+   Markup comes from spaceBadge() in src/helpers.php.
+
+   Styled IDENTICALLY in both spaces, which is deliberate. The word is the
+   signal; giving private a louder badge as well would be a third variable
+   saying the same thing, and the header fill already carries the emphasis.
+
+   The fill is a translucent white rather than a token, so it sits correctly on
+   whatever --primary-color the current space uses without either theme needing
+   a badge colour of its own. A future third space would inherit it for free. */
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;    /* let the badge shrink before it pushes Logout off-screen */
+}
+
+.space-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: var(--on-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.space-badge-icon {
+  font-size: 0.85em;
+}
+
+/* The header is tight on a phone: brand + badge + Logout on one line. The
+   glyph is decorative and the word is the actual information, so the glyph is
+   what gets dropped rather than letting the row wrap or clip. */
+@media (max-width: 992px) {
+  .nav-left { gap: 8px; }
+  .space-badge { padding: 2px 8px; font-size: 0.66rem; }
+  .space-badge-icon { display: none; }
+}
+
+
+/*
+================================================================================
+3. Main Layout (Dashboard Grid)
+--------------------------------------------------------------------------------
+This defines the primary two-column layout for the admin dashboard.
+================================================================================
+*/
+main.dashboard {
+  padding: var(--spacing-3);
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  /* Defines two columns: a fixed 300px sidebar and a flexible main area */
+  grid-template-columns: 300px 1fr;
+  gap: var(--spacing-3); /* Space between the two columns */
+}
+
+.actions {
+  /* This is the container for the left sidebar */
+  display: flex;
+  flex-direction: column;
+  gap: 0; /* Remove gap, handled by section-block margin */
+}
+
+.listing {
+  /* This is the container for the right-side file list */
+  min-width: 0; /* A crucial fix to prevent long filenames from breaking the grid layout */
+}
+
+
+/*
+================================================================================
+4. General Components (Cards, Forms, Buttons)
+--------------------------------------------------------------------------------
+Reusable styles for common UI elements.
+================================================================================
+*/
+.section-block {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  /* --- UX REFINEMENT: Reduced internal padding from 16px to 12px --- */
+  padding: 12px;
+  box-shadow: var(--shadow);
+  /* --- UX REFINEMENT: Reduced space between cards from 24px to 16px --- */
+  margin-bottom: 16px;
+}
+
+/* --- UX REFINEMENT: Remove extra space in sidebar cards --- */
+.section-block h2:first-child {
+    /* Removes the default browser margin above the heading. */
+    margin-top: 0;
+    /* Reduces the default browser margin below the heading to a smaller, controlled value. */
+    /* The browser default is often 18-20px. We are reducing it to 10px. */
+    margin-bottom: 5px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  /* --- UX REFINEMENT: Reduced gap between form elements from 8px to 6px --- */
+  gap: 3px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: var(--spacing-1);
+  border: 1px solid var(--border-input);
+  border-radius: var(--border-radius);
+  font-family: var(--font-stack);
+  font-size: 1rem;
+}
+
+.btn {
+  display: inline-block;
+  padding: var(--spacing-1) var(--spacing-2);
+  border: none;
+  border-radius: var(--border-radius);
+  background-color: var(--primary-color);
+  color: var(--on-primary);
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background-color 0.2s ease; /* Smooth hover effect */
+}
+
+.btn:hover {
+  background-color: var(--secondary-color);
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px; /* Smaller padding for compact icon buttons */
+  border: none;
+  border-radius: 4px; /* Slightly smaller radius */
+  background-color: transparent;
+  color: var(--primary-color);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-icon:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.btn-small {
+    font-size: 0.8em;
+    padding: 5px 10px;
+}
+
+.login-card {
+  max-width: 400px;
+  margin: 5% auto;
+  padding: var(--spacing-3);
+  background-color: var(--card-bg);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow);
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9em;
+    flex-grow: 1;
+    white-space: nowrap;
+}
+
+/* --- UX REFINEMENT: Add alternating background colors for sidebar cards --- */
+/* This targets the 1st, 3rd, 5th, etc., .section-block inside the .actions sidebar */
+.actions .section-block:nth-of-type(odd) {
+  background-color: var(--surface-1); /* A very light grey */
+}
+/* This targets the 2nd, 4th, 6th, etc., .section-block inside the .actions sidebar */
+.actions .section-block:nth-of-type(even) {
+  background-color: var(--surface-2); /* A slightly darker grey */
+}
+/* Add this to the end of Section 4 in styles.css */
+.subtle-link {
+    font-size: 0.9em;
+    color: var(--accent-color);
+    text-decoration: none;
+}
+
+/* --- Top bar (admin dashboard) --- */
+/* Top bar: search. Wraps to two rows on
+   a narrow viewport rather than crushing the search input. */
+.space-switcher {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    flex-wrap: wrap;
+}
+
+.space-switcher-tabs {
+    display: flex;
+    gap: 8px;
+}
+
+/* Scoped to the tabs, NOT to .space-switcher. The search button in this same
+   bar also carries .btn, and styling it from the parent would grey it out. */
+.space-switcher-tabs .btn {
+    background-color: var(--surface-2);
+    color: var(--primary-color);
+}
+.space-switcher-tabs .btn.current-page {
+    background-color: var(--primary-color);
+    color: var(--on-primary);
+    cursor: default;
+    pointer-events: none;
+}
+
+/* The search form's own layout comes from .search-bar further down; here we
+   only stop it stretching the full bar and drop the margin it needed when it
+   sat under the breadcrumb. */
+.space-switcher .search-bar {
+    flex: 0 1 420px;
+    margin-bottom: 0;
+}
+.subtle-link:hover {
+    text-decoration: underline;
+}
+
+/*
+/*
+================================================================================
+5. File & Folder List
+--------------------------------------------------------------------------------
+Styles for the main content area showing the list of items.
+================================================================================
+*/
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  /* --- FIX: Allow the item to wrap so the form (drawer) can drop to the next line --- */
+  flex-wrap: wrap;
+
+  padding: 4px var(--spacing-2);
+  margin-bottom: 6px;
+  border-radius: var(--border-radius);
+  gap: var(--spacing-2);
+}
+
+.folder-item { background-color: var(--row-folder); }
+.file-item { background-color: var(--row-file); }
+.special-folder { background-color: #fff9c4 !important; }
+.file-in-special-folder { background-color: #fffde7; }
+
+/* The file currently serving as the home page -- same mechanism as the special
+   folder highlight above: a class from PHP plus one rule, no JS. */
+.front-page-row {
+  background-color: #e3f2fd !important;
+  box-shadow: inset 3px 0 0 #1976d2;
+}
+.btn-icon.not-front-page { opacity: 0.45; }
+.btn-icon.is-front-page  { opacity: 1; }
+
+.front-page-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-2, 8px);
+  margin: 0 0 1rem 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background-color: #e3f2fd;
+  border-left: 4px solid #1976d2;
+  font-size: 0.9rem;
+}
+.front-page-banner.is-broken {
+  background-color: #fff3e0;
+  border-left-color: #e65100;
+}
+.front-page-banner code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 3px;
+  word-break: break-all;
+}
+
+.item-content {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.item-content a {
+  word-break: break-all;
+  color: var(--primary-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+.item-content a:hover { text-decoration: underline; }
+
+.item-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  /* --- FIX: Prevent metadata from wrapping on Desktop. Keep it in one line. --- */
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.item-meta .filesize { min-width: 70px; text-align: right; }
+.item-meta .timestamp { white-space: nowrap; }
+
+/* Horizontal action icons */
+.item-meta .actions {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  align-items: center;
+}
+.item-meta .actions > * {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* --- The Drawer Forms (Desktop & Global) --- */
+.rename-form, .move-form {
+    display: none; /* Hidden by default */
+    margin-top: var(--spacing-1);
+    padding: 12px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+
+    /* --- FIX: Force Drawer to take full width on a new line --- */
+    width: 100%;
+    flex-basis: 100%;
+}
+
+/* Horizontal Form Layout */
+.form-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.form-row input, .form-row select {
+    flex-grow: 1;
+    width: auto;
+    height: 36px;
+    padding: 6px 8px;
+    border: 1px solid var(--border-input);
+    border-radius: 4px;
+}
+
+.form-row button {
+    height: 36px;
+    padding: 0 16px;
+    white-space: nowrap;
+}
+
+/* --- File Type Icons --- */
+.item-content .icon {
+    display: inline-block;
+    width: 1.5em;
+    text-align: center;
+    vertical-align: middle;
+}
+.file-item .item-content .icon::before { content: "📄"; }
+.file-item.ext-html .item-content .icon::before, .file-item.ext-htm .item-content .icon::before { content: "🌐"; }
+.file-item.ext-css .item-content .icon::before { content: "🎨"; }
+.file-item.ext-js .item-content .icon::before { content: "⚡"; }
+.file-item.ext-json .item-content .icon::before { content: "{ }"; font-weight: bold; }
+.file-item.ext-md .item-content .icon::before { content: "📝"; }
+.file-item.ext-jpg .item-content .icon::before, .file-item.ext-jpeg .item-content .icon::before, .file-item.ext-png .item-content .icon::before, .file-item.ext-gif .item-content .icon::before, .file-item.ext-svg .item-content .icon::before, .file-item.ext-webp .item-content .icon::before { content: "🖼️"; }
+.file-item.ext-zip .item-content .icon::before { content: "📦"; }
+.file-item.ext-pdf .item-content .icon::before { content: "📚"; }
+.file-item.ext-doc .item-content .icon::before, .file-item.ext-docx .item-content .icon::before { content: "📄"; }
+.file-item.ext-xls .item-content .icon::before, .file-item.ext-xlsx .item-content .icon::before { content: "📊"; }
+
+/*
+================================================================================
+6. Sorting Headers & Breadcrumbs
+--------------------------------------------------------------------------------
+Styles for the UI elements above the file list.
+================================================================================
+*/
+.sort-headers {
+    display: flex;
+    align-items: center;
+    padding: 8px var(--spacing-2);
+    margin-bottom: 5px;
+    background-color: var(--surface-2);
+    border-radius: 4px;
+    font-size: 0.9em;
+    gap: var(--spacing-2);
+}
+.sort-headers a { text-decoration: none; color: var(--text-strong); font-weight: 600; }
+.sort-headers a:hover { color: #000; }
+.sort-headers .sort-name { flex: 1 1 auto; } /* Grow to fill space */
+.sort-headers .sort-size { flex: 0 0 90px; text-align: right; }
+.sort-headers .sort-date { flex: 0 0 150px; text-align: right; }
+
+/* --- UX REFINEMENT: New styles for the header layout --- */
+.directory-header {
+    display: flex; /* Use flexbox to align breadcrumbs and buttons */
+    justify-content: space-between; /* Push items to opposite ends */
+    align-items: center; /* Vertically center them */
+    padding: var(--spacing-1) var(--spacing-2);
+    background-color: var(--surface-3);
+    border-bottom: 1px solid var(--border-rule);
+    margin-bottom: var(--spacing-2);
+    border-radius: var(--border-radius);
+}
+.breadcrumb-list {
+    list-style: none !important;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 0.9em;
+}
+.breadcrumb-item + .breadcrumb-item::before {
+    content: "/";
+    padding: 0 var(--spacing-1);
+    color: var(--text-muted);
+}
+.breadcrumb-item a { color: var(--text-strong); text-decoration: none; }
+.breadcrumb-item a:hover { text-decoration: underline; }
+.breadcrumb-item.active { font-weight: 500; }
+
+
+/*
+================================================================================
+7. View Toggles & Flash Messages
+--------------------------------------------------------------------------------
+Styles for the Hide/Show buttons and success/error messages.
+================================================================================
+*/
+/* --- View preference toggles (left sidebar "View" panel) ---
+   These are STATE, not actions. The label is fixed and the switch shows on or
+   off, so nothing has to be inferred. They used to be three solid dark buttons
+   whose labels changed on click, and worse, they disagreed with each other:
+   "View: Grouped" described the current state while "Hide Special Folders"
+   described what clicking would do. Identical styling, opposite grammar, so you
+   could not tell whether special folders were currently shown.
+
+   Deliberately light. Solid dark fill is now reserved for the controls that
+   actually do something (Create Folder / Create File / Upload), so the eye
+   lands on those rather than on preferences you set once. */
+.view-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.view-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-1);
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--border-radius);
+    background-color: transparent;
+    color: var(--text-color);
+    font-family: var(--font-stack);
+    font-size: 0.9em;
+    line-height: 1.25;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.view-toggle:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+    border-color: var(--border-color);
+}
+
+.view-toggle:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* The switch itself. Off is grey, on is the app's primary colour: no new
+   colours introduced, just the existing palette. */
+.view-toggle-switch {
+    flex: 0 0 auto;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    border-radius: 999px;
+    background-color: var(--switch-off);
+    transition: background-color 0.15s ease;
+}
+
+.view-toggle-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    transition: transform 0.15s ease;
+}
+
+.view-toggle[aria-checked="true"] .view-toggle-switch {
+    background-color: var(--primary-color);
+}
+
+.view-toggle[aria-checked="true"] .view-toggle-switch::after {
+    transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .view-toggle-switch,
+    .view-toggle-switch::after {
+        transition: none;
+    }
+}
+
+/* --- Uniform sidebar buttons ---
+   Every button in the left action column (View toggles, Create Folder, Create
+   File, Upload File) is pinned to the SAME fixed size, so it doesn't matter
+   whether it's an <a> or a <button>, or how long the label is. */
+.actions .btn {
+    box-sizing: border-box;
+    width: 200px;
+    max-width: 100%;      /* shrink gracefully on a narrow panel */
+    height: 36px;         /* fixed height => identical across element types */
+    margin-left: auto;    /* centre within the flex column (not full width) */
+    margin-right: auto;
+    padding: 0 var(--spacing-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9em;
+    line-height: 1;
+    white-space: nowrap;  /* never wrap / resize on label change */
+}
+
+/* --- Search bar (content column, under the breadcrumb) --- */
+.search-bar {
+    display: flex;
+    gap: var(--spacing-2);
+    align-items: stretch; /* input + button share one uniform height */
+    margin-bottom: var(--spacing-2);
+}
+
+/* Match the chunky look/height of the breadcrumb + sort-header bars:
+   same padding, font-size and radius so the three rows line up uniformly. */
+.search-bar input[type="text"] {
+    flex: 1;
+    min-width: 0; /* allow the input to shrink on narrow screens */
+    padding: var(--spacing-1) var(--spacing-2);
+    font-family: var(--font-stack);
+    font-size: 0.9em;
+    border: 1px solid var(--border-rule);
+    border-radius: var(--border-radius);
+    background-color: var(--card-bg);
+}
+
+.search-bar .btn {
+    width: auto;
+    white-space: nowrap;
+    padding: var(--spacing-1) var(--spacing-2);
+    font-size: 0.9em;
+    border-radius: var(--border-radius);
+}
+
+/* These classes are added to the <body> by JS to hide elements */
+body.special-folders-are-hidden .special-folder { display: none !important; }
+body.all-folders-are-hidden .folder-item { display: none !important; }
+
+.flash-message {
+    padding: 10px;
+    margin-bottom: 15px;
+    border-radius: 4px;
+    border: 1px solid;
+}
+.flash-message.success { border-color: green; background-color: #e6ffe6; color: green; }
+.flash-message.error { border-color: red; background-color: #ffe6e6; color: red; }
+
+
+/*
+================================================================================
+8. Specific View Styles (Image Viewer, etc.)
+--------------------------------------------------------------------------------
+Styles for pages outside the main dashboard, like the image viewer.
+================================================================================
+*/
+main.image-view {
+    padding: var(--spacing-3);
+    max-width: 900px;
+    margin: 0 auto;
+}
+.image-container {
+    text-align: center;
+    margin-top: var(--spacing-3);
+    background-color: var(--card-bg);
+    padding: var(--spacing-3);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow);
+}
+.image-container img {
+    max-width: 100%; /* Ensures large images are contained within the card */
+    height: auto;
+    margin-bottom: var(--spacing-2);
+}
+.image-actions {
+    margin-top: 1em;
+    display: flex;
+    justify-content: center;
+    gap: var(--spacing-2);
+}
+/* --- UX REFINEMENT: Added styles for the search results page --- */
+.search-container {
+    max-width: 960px; /* Constrains the width of the results */
+    margin: 2rem auto; /* Centers the container with space on top/bottom */
+    padding: var(--spacing-3);
+    background-color: var(--card-bg);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow);
+}
+.back-link {
+    margin-top: 1.5rem;
+}
+/* --- UX REFINEMENT: Added styles for the file editor page --- */
+.editor-container {
+    max-width: 90%; /* Use a percentage for flexibility */
+    width: 1200px; /* Set a max-width for very large screens */
+    margin: 2rem auto; /* Center the container */
+    padding: var(--spacing-3);
+    background-color: var(--card-bg);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow);
+}
+
+.textarea-wrapper {
+    position: relative;
+    width: 100%;
+    margin-bottom: var(--spacing-2);
+}
+
+.highlight-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    color: transparent;
+    z-index: 1;
+    background: transparent;
+}
+
+.highlight-overlay mark {
+    color: transparent;
+    background-color: #fff3cd; /* Light yellow for matches */
+    border-radius: 2px;
+    padding: 0;
+}
+
+.highlight-overlay mark.highlight-current {
+    background-color: #ffc107; /* Brighter yellow for current match */
+    box-shadow: 0 0 0 2px #ff9800; /* Orange border for current */
+}
+
+.file-editor-textarea {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    min-height: 60vh; /* Use viewport height to make it large */
+    font-family: 'Menlo', 'Monaco', 'Courier New', monospace; /* Use a monospace font for code */
+    font-size: 14px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-2);
+    background: transparent;
+    color: var(--text-color);
+    resize: vertical;
+}
+
+.editor-actions {
+    display: flex;
+    gap: var(--spacing-2);
+}
+
+.btn-secondary {
+    background-color: var(--accent-color);
+}
+.btn-secondary:hover {
+    background-color: var(--secondary-color);
+}
+
+/* --- Find & Replace Toolbar Styles --- */
+.find-replace-toolbar {
+    margin-bottom: var(--spacing-2);
+    background-color: var(--surface-1);
+    border: 1px solid var(--border-rule);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-1);
+}
+
+.toolbar-buttons {
+    display: flex;
+    gap: var(--spacing-1);
+    flex-wrap: wrap;
+}
+
+.find-replace-panel {
+    margin-top: var(--spacing-2);
+    padding: var(--spacing-2);
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-rule);
+    border-radius: var(--border-radius);
+}
+
+.find-replace-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2);
+}
+
+.find-replace-row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    flex-wrap: wrap;
+}
+
+.find-replace-row label {
+    min-width: 80px;
+    font-weight: 500;
+    font-size: 0.9em;
+    color: var(--text-color);
+}
+
+.find-replace-row input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-input);
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+.find-replace-options {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    flex-wrap: wrap;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+.find-replace-options label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-weight: normal;
+    min-width: auto;
+}
+
+.find-replace-options input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
+}
+
+.match-count {
+    margin-left: auto;
+    font-weight: 500;
+    font-size: 0.9em;
+}
+
+/* Mobile adjustments for find/replace */
+@media (max-width: 992px) {
+    .find-replace-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .find-replace-row label {
+        min-width: auto;
+    }
+
+    .find-replace-row input[type="text"] {
+        min-width: 100%;
+    }
+
+    .find-replace-options {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--spacing-1);
+    }
+
+    .match-count {
+        margin-left: 0;
+    }
+}
+
+
+/*
+================================================================================
+9. Responsive Layout (Mobile-First)
+--------------------------------------------------------------------------------
+Media queries that adjust the layout for smaller screens.
+================================================================================
+*/
+
+/* --- DEFINITIVE MOBILE STYLES (992px and below) --- */
+@media (max-width: 992px) {
+
+    /* 1. Layout Structure */
+    main.dashboard { grid-template-columns: 1fr; }
+    .actions { order: 2; }
+    .listing { order: 1; }
+    .directory-header { flex-direction: column; align-items: flex-start; gap: var(--spacing-2); }
+    .sort-headers { display: none; }
+
+    /* 2. Item Layout */
+    .item {
+        display: block;
+        padding: var(--spacing-2);
+    }
+
+    .item-content {
+        display: block;
+        font-size: 1.1em;
+        margin-bottom: 8px;
+        word-break: break-all;
+    }
+
+    /* 3. Meta Container (Grid for Stability) */
+    .item-meta {
+        display: grid;
+        grid-template-columns: auto auto 1fr;
+        gap: 8px; /* Reduced gap to save space */
+        align-items: center;
+        font-size: 0.75em; /* Slightly smaller to save space */
+        width: 100%;
+        margin-bottom: 0; /* Reset */
+    }
+
+    .item-meta > span {
+        white-space: nowrap;
+    }
+
+    /* Reduce filesize and timestamp width on mobile */
+    .item-meta .filesize {
+        min-width: 60px; /* Reduced from 70px */
+        font-size: 0.85em;
+    }
+    .item-meta .timestamp {
+        font-size: 0.85em;
+    }
+
+    /* 4. Actions Container */
+    .item-meta .actions {
+        justify-self: end;
+        display: flex;
+        flex-wrap: nowrap; /* Keep icons on one line */
+        justify-content: flex-end;
+        align-items: center;
+        gap: 2px; /* Minimal gap to fit more icons */
+        min-width: 0; /* Allow shrinking if absolutely necessary */
+    }
+
+    .item-meta .actions > * {
+        flex-shrink: 0; /* Prevent icons from shrinking */
+    }
+
+    /* Make action icons smaller on mobile to fit more */
+    .item-meta .actions .btn-icon {
+        font-size: 0.85em;
+        padding: 2px 3px;
+        min-width: 24px; /* Ensure touch targets are still usable */
+    }
+
+    /* 5. The Form Drawer (Now a sibling) */
+    .rename-form, .move-form {
+        width: 100%;
+        margin-top: 12px;
+        padding: 8px;
+        background-color: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    /* 6. Inner Form Row */
+    .form-row {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    /* Inputs */
+    .form-row input, .form-row select {
+        flex-grow: 1;
+        width: auto;
+        min-width: 0;
+        margin-bottom: 0;
+        height: 36px;
+        padding: 6px 8px;
+        border: 1px solid var(--border-input);
+        border-radius: 4px;
+        /* FIX: 16px prevents iOS Safari from zooming in automatically */
+        font-size: 16px;
+    }
+
+    /* Buttons */
+    .form-row button {
+        flex-shrink: 0;
+        width: auto;
+        height: 36px;
+        padding: 0 12px;
+        white-space: nowrap;
+        /* Buttons don't trigger zoom, so we can keep the text compact */
+        font-size: 14px;
+    }
+
+    /* Date Toggle */
+    .ts-desktop { display: none !important; }
+    .ts-mobile { display: inline !important; }
+}
+/*
+================================================================================
+10. Pagination
+--------------------------------------------------------------------------------
+Styles for the page navigation numbers at the bottom of the list.
+================================================================================
+*/
+.pagination {
+    text-align: center;
+    margin-top: var(--spacing-3);
+    margin-bottom: var(--spacing-3);
+    width: 100%;
+    clear: both;
+}
+
+.pagination a {
+    display: inline-block;
+    text-decoration: none;
+    color: var(--text-color);
+    font-weight: 500;
+
+    margin: 0 4px;
+    padding: 8px 14px; /* Generous padding for easy tapping */
+
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+
+    transition: all 0.2s ease;
+}
+
+.pagination a:hover {
+    background-color: var(--surface-2);
+    border-color: var(--border-input);
+    transform: translateY(-1px);
+}
+
+/* Style for the number of the page you are currently on */
+.pagination a.current-page {
+    color: var(--on-primary);
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    cursor: default; /* Show it's not clickable */
+    pointer-events: none;
+}
+
+/* --- Alphabetical Jump Navigation --- */
+/* Replaces the numeric pager when sorting by name. Each letter links to the
+   page holding the first file that starts with it; empty letters are greyed. */
+.alpha-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    clear: both;
+    margin-top: var(--spacing-3);
+    margin-bottom: var(--spacing-3);
+}
+
+.alpha-nav a,
+.alpha-nav span {
+    display: inline-block;
+    min-width: 34px;
+    padding: 8px 0;
+    text-align: center;
+    text-decoration: none;
+    color: var(--text-color);
+    font-weight: 600;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    transition: all 0.2s ease;
+}
+
+.alpha-nav a:hover {
+    background-color: var(--surface-2);
+    border-color: var(--border-input);
+    transform: translateY(-1px);
+}
+
+/* The letter whose first file lives on the page you're currently viewing. */
+.alpha-nav a.current-letter {
+    color: var(--on-primary);
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    pointer-events: none;
+}
+
+/* Letters with no matching files, and arrows at the ends of the range. */
+.alpha-nav .disabled {
+    color: var(--text-faint);
+    background-color: var(--surface-1);
+    box-shadow: none;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* Prev/Next arrows sit slightly wider than the single-glyph letters. */
+.alpha-nav .alpha-arrow {
+    font-weight: 700;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+@media (max-width: 992px) {
+    .alpha-nav {
+        gap: 3px;
+    }
+    .alpha-nav a,
+    .alpha-nav span {
+        min-width: 28px;
+        padding: 6px 0;
+        font-size: 0.9em;
+    }
+}
+/* Logout is a POST form (CSRF-protected) styled to look like the old link. */
+.logout-form { display: inline; margin: 0; }
+.logout-button {
+  background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; font-weight: 500; color: var(--on-primary); cursor: pointer; text-decoration: none;
+}
+.logout-button:hover { text-decoration: underline; }
+
+/* Sign-in / setup form. */
+.login-card form { display: flex; flex-direction: column; gap: 6px; }
+.login-card label { font-weight: 500; margin-top: 8px; }
+.login-card input[type=text], .login-card input[type=password] {
+  padding: 10px; font-size: 1rem; border: 1px solid var(--border-input); border-radius: 6px; width: 100%;
+}
+.login-card button { margin-top: 14px; padding: 10px; font-size: 1rem; }

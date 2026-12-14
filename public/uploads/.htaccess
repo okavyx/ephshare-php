@@ -1,0 +1,35 @@
+# ephShare: user content. NOTHING in here may ever run as code.
+#
+# The app already refuses to create a file here unless its extension is on the
+# list in src/config.php. These rules are the second, independent lock, for the
+# day something gets past the first.
+
+Options -Indexes -ExecCGI -Includes
+DirectoryIndex index.html index.htm
+
+# Take PHP's handler off every PHP-like extension. Apache's AddHandler matches an
+# extension ANYWHERE in a name, so "x.php.txt" would otherwise run as PHP.
+<IfModule mod_mime.c>
+    RemoveHandler .php .php3 .php4 .php5 .php7 .php8 .phtml .pht .phar .phps .inc .cgi .fcgi .pl .py .sh .shtml .shtm .stm .asis
+    RemoveOutputFilter .shtml .shtm .stm
+    RemoveType .php .php3 .php4 .php5 .php7 .php8 .phtml .pht .phar .phps .inc
+</IfModule>
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+
+# And refuse to serve them at all, including double extensions and dotfiles.
+<FilesMatch "(?i)(\.(php\d?|phtml|pht|phar|phps|inc|cgi|fcgi|pl|py|sh|shtml?|stm|asis)(\.|$)|^\.)">
+    Require all denied
+</FilesMatch>
+
+# Deliberately NOT wrapped in <IfModule>: without mod_headers the site should
+# fail with an error rather than serve uploaded pages unsandboxed.
+# Pages here are rendered in a sandbox with their own throwaway origin, so a
+# script in an uploaded page or SVG cannot use the admin's signed-in session.
+# Cost: pages here cannot use cookies or localStorage.
+Header always set Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+Header always set X-Content-Type-Options "nosniff"
