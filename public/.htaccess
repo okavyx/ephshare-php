@@ -1,0 +1,26 @@
+# ephShare: web server rules for the document root (Apache / LiteSpeed).
+
+# No folder listings anywhere.
+Options -Indexes
+DirectoryIndex index.php
+
+# Never serve dotfiles (.htaccess, .user.ini and the like).
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Send everyone to HTTPS once the site has a certificate.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "same-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+    Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+</IfModule>
