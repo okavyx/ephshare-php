@@ -1,4 +1,4 @@
-# ephShare
+# ![ephShare](docs/images/banner.png)
 
 A small, single-user file share for ordinary PHP web hosting (cPanel and the like).
 
@@ -11,6 +11,12 @@ home page is a plain "Service Unavailable" page, so the site gives nothing away 
 There is no database. The files on disk are the whole state.
 
 **Setting it up:** see [SETUP.md](SETUP.md).
+
+## File manager
+
+![The ephShare dashboard with search, folder controls and a list of sample files](docs/images/files.png)
+
+The dashboard requires sign-in. Anyone with a file link can open that file. The example above uses a disposable installation with sample files.
 
 ## What's in the folder
 

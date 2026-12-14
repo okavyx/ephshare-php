@@ -12,3 +12,4 @@ jobs:
         with:
           persist-credentials: false
       - run: bash tests/check.sh
+      - run: python3 tests/readme_images.py
